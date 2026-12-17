@@ -1,0 +1,14 @@
+# Generated on every run: rebuilt from the Excel file
+chroma_db/
+embedder.json
+embeddings.npy
+chunks.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local Streamlit secrets (never commit)
+.streamlit/secrets.toml
