@@ -21,9 +21,10 @@ HOST = "127.0.0.1"  # loopback only: not reachable from other computers
 PORT = 3000
 DATA_FILE = Path(__file__).parent / "Airline_QA_Dataset_for_LLM_Training.xlsx"
 TOP_K = 3
-# Best-match scores below this are treated as "not in the data". Measured on this
-# dataset: real airline questions scored 0.32-0.43, banking questions 0.23-0.29.
-THRESHOLD = 0.30
+# Best-match scores below this are treated as "not in the data". Set by
+# test_questions.py with the all-MiniLM-L6-v2 model: correct answers scored
+# 0.436 and up, off-topic questions 0.321 at most; 0.38 is the midpoint.
+THRESHOLD = 0.38
 NOT_FOUND = "Sorry, I couldn't find that in the airline data."
 MAX_QUESTION_LEN = 500
 

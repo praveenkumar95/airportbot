@@ -2,7 +2,7 @@
 
 Uses the same pipeline as app.py: the store is rebuilt from the Excel file when
 the app starts (once per server process), and questions are matched with the
-local TF-IDF embedder, so no model is downloaded.
+all-MiniLM-L6-v2 model shipped in models/, so nothing is downloaded.
 
 Run locally (this computer only, no usage statistics sent):
     streamlit run streamlit_app.py --server.address 127.0.0.1

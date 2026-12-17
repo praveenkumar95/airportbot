@@ -1,21 +1,37 @@
-"""Local TF-IDF embedder using only numpy and the standard library.
+"""Local sentence embedder: the all-MiniLM-L6-v2 model in ONNX format.
+
+Runs on this machine with onnxruntime and tokenizers (both already required by
+chromadb); no torch. The model is loaded from models/all-MiniLM-L6-v2 in this
+repository and its SHA-256 is checked, so nothing is ever downloaded.
+
+The model matches by meaning, not by shared words: "movies" finds the
+in-flight entertainment answer and "how to book ticket" finds the booking answer.
 
 Usage:
-    python embeddings.py   # fit on the chunks, save embedder.json, embeddings.npy, chunks.json
+    python embeddings.py   # embed the chunks, save embeddings.npy and chunks.json
 """
 
+import hashlib
 import json
-import math
 import re
-from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
+
+BASE_DIR = Path(__file__).parent
+MODEL_DIR = BASE_DIR / "models" / "all-MiniLM-L6-v2"
+MODEL_SHA256 = "4f148ba8ae9c2c7fbee4af2b132db8d06c6a6545b47fc83bbb98c3d22b8393e6"
+MAX_TOKENS = 256   # the model's maximum input length; longer text is cut off
+BATCH_SIZE = 32
 
 # Edit freely: maps words a user might type to words used in the data.
-# Applied to questions (is_query=True): the mapped word is added alongside the original.
-# Keys are matched against the raw lowercase word (before stemming), so list plurals separately.
-# A value can hold several words separated by spaces.
+# For questions only (is_query=True): the mapped words are appended to the
+# question before embedding. Keys are whole lowercase words; values may hold
+# several words. The model already understands most synonyms; these entries
+# mainly raise the score of the right answer a little.
 SYNONYMS: dict[str, str] = {
     # general
     "close": "hours",
@@ -40,6 +56,8 @@ SYNONYMS: dict[str, str] = {
     "kilos": "kg",
     "kilogram": "kg",
     "kilograms": "kg",
+    "bike": "bicycle",
+    "bikes": "bicycle",
     "lost": "report track",
     "missing": "report track",
     # flights and changes
@@ -72,129 +90,87 @@ SYNONYMS: dict[str, str] = {
     "flyer": "loyalty miles",
 }
 
-STOPWORDS = frozenset("""
-a about above after again against all am an and any are as at be because been
-before being below between both but by can could did do does doing down during
-each few for from further had has have having he her here hers herself him
-himself his how i if in into is it its itself just me more most my myself no nor
-not now of off on once only or other our ours ourselves out over own same she
-should so some such than that the their theirs them themselves then there these
-they this those through to too under until up very was we were what when where
-which while who whom why will with would you your yours yourself yourselves
-""".split())
-
-OUT_DIR = Path(__file__).parent
-_NON_WORD = re.compile(r"[^a-z0-9\s]")
+_WORD = re.compile(r"[a-z0-9]+")
 
 
-def stem(word: str) -> str:
-    """Simple suffix stemmer for ing, ed, es, al, ly and s.
-
-    A suffix is removed only if at least 3 characters remain. "es" is removed
-    only after s, x, z, ch or sh (boxes -> box); otherwise only the "s" goes
-    (changes -> change). A doubled final consonant left by ing/ed on a longer
-    word is reduced (cancelled -> cancel, but called -> call), and a final "e" is dropped so that forms such as
-    change / changed / changing all become "chang".
-    """
-    for suffix in ("ing", "ed", "es", "al", "ly", "s"):
-        if not word.endswith(suffix) or len(word) - len(suffix) < 3:
-            continue
-        base = word[: -len(suffix)]
-        if suffix == "es" and not base.endswith(("s", "x", "z", "ch", "sh")):
-            continue
-        if suffix == "s" and word.endswith("ss"):
-            continue
-        if suffix in ("ing", "ed") and len(base) > 4 and base[-1] == base[-2] and base[-1] not in "aeious":
-            base = base[:-1]
-        word = base
-        break
-    if len(word) > 3 and word.endswith("e"):
-        word = word[:-1]
-    return word
+def expand_query(text: str) -> str:
+    """Append the SYNONYMS targets of any words in the question."""
+    extra = [SYNONYMS[w] for w in _WORD.findall(text.lower()) if w in SYNONYMS]
+    return f"{text} {' '.join(extra)}" if extra else text
 
 
-def tokenize(text: str, apply_synonyms: bool = False) -> list[str]:
-    """Lowercase, strip punctuation, optionally map synonyms, drop stopwords, stem."""
-    words = _NON_WORD.sub(" ", text.lower()).split()
-    if apply_synonyms:
-        # Keep the original word and add its mapped data word(s), so a mapping
-        # never removes a word that also appears in the data.
-        words = [w for word in words for w in [word, *SYNONYMS.get(word, "").lower().split()]]
-    return [stem(w) for w in words if w not in STOPWORDS]
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 class LocalEmbedder:
-    """TF-IDF embedder: sublinear TF (1 + log tf), smoothed IDF, L2-normalised."""
+    """Turns text into L2-normalised 384-number vectors; dot product = cosine similarity."""
 
-    def __init__(self) -> None:
-        self.vocab: dict[str, int] = {}
-        self.idf: np.ndarray = np.zeros(0, dtype=np.float32)
+    def __init__(self, model_dir: Path = MODEL_DIR, verify: bool = True) -> None:
+        model_path = model_dir / "model.onnx"
+        tokenizer_path = model_dir / "tokenizer.json"
+        for p in (model_path, tokenizer_path):
+            if not p.exists():
+                raise FileNotFoundError(f"Model file missing: {p}")
+        if verify and _sha256(model_path) != MODEL_SHA256:
+            raise ValueError(f"{model_path} does not match the expected SHA-256; the file may be damaged.")
 
-    @property
-    def dim(self) -> int:
-        return len(self.vocab)
+        self.session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+        self.tokenizer = Tokenizer.from_file(str(tokenizer_path))
+        self.tokenizer.enable_truncation(max_length=MAX_TOKENS)
+        self.tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
+        self.dim = int(self.session.get_outputs()[0].shape[-1])
 
-    def fit(self, chunks: list[str]) -> "LocalEmbedder":
-        """Build the vocabulary and IDF weights from the chunk texts."""
-        docs = [set(tokenize(text)) for text in chunks]
-        df = Counter(term for doc in docs for term in doc)
-        n = len(docs)
-        self.vocab = {term: i for i, term in enumerate(sorted(df))}
-        self.idf = np.array(
-            [math.log((1 + n) / (1 + df[t])) + 1 for t in self.vocab], dtype=np.float32
-        )
-        return self
+    def embed_many(self, texts: list[str]) -> np.ndarray:
+        """Embed several texts into a (len(texts), dim) float32 matrix."""
+        if not texts:
+            return np.zeros((0, self.dim), dtype=np.float32)
+        parts = []
+        for start in range(0, len(texts), BATCH_SIZE):
+            encodings = self.tokenizer.encode_batch(texts[start:start + BATCH_SIZE])
+            ids = np.array([e.ids for e in encodings], dtype=np.int64)
+            mask = np.array([e.attention_mask for e in encodings], dtype=np.int64)
+            type_ids = np.array([e.type_ids for e in encodings], dtype=np.int64)
+            hidden = self.session.run(
+                ["last_hidden_state"],
+                {"input_ids": ids, "attention_mask": mask, "token_type_ids": type_ids},
+            )[0]
+            # Mean of the token vectors, ignoring padding, as the model was trained.
+            weights = mask[..., None].astype(np.float32)
+            pooled = (hidden * weights).sum(axis=1) / np.clip(weights.sum(axis=1), 1e-9, None)
+            pooled /= np.clip(np.linalg.norm(pooled, axis=1, keepdims=True), 1e-12, None)
+            parts.append(pooled.astype(np.float32))
+        return np.vstack(parts)
 
     def embed(self, text: str, is_query: bool = False) -> np.ndarray:
-        """Return an L2-normalised TF-IDF vector; dot product == cosine similarity.
+        """Embed one text into a dim-length vector.
 
         Set is_query=True for user questions so SYNONYMS are applied.
-        Words not in the vocabulary are ignored; text with no known words gives a zero vector.
         """
-        if not self.vocab:
-            raise RuntimeError("Embedder is not fitted: call fit() or load() first.")
-        vec = np.zeros(self.dim, dtype=np.float32)
-        for term, tf in Counter(tokenize(text, apply_synonyms=is_query)).items():
-            idx = self.vocab.get(term)
-            if idx is not None:
-                vec[idx] = (1 + math.log(tf)) * self.idf[idx]
-        norm = np.linalg.norm(vec)
-        return vec / norm if norm > 0 else vec
+        return self.embed_many([expand_query(text) if is_query else text])[0]
 
-    def embed_many(self, texts: list[str], is_query: bool = False) -> np.ndarray:
-        """Embed several texts into a (len(texts), dim) matrix."""
-        return np.vstack([self.embed(t, is_query) for t in texts]) if texts else np.zeros((0, self.dim), np.float32)
 
-    def save(self, path: str | Path) -> None:
-        """Store the vocabulary and IDF weights as JSON."""
-        data = {"vocab": self.vocab, "idf": [float(x) for x in self.idf]}
-        Path(path).write_text(json.dumps(data, indent=2), encoding="utf-8")
-
-    @classmethod
-    def load(cls, path: str | Path) -> "LocalEmbedder":
-        """Load an embedder saved with save()."""
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        emb = cls()
-        emb.vocab = {term: int(i) for term, i in data["vocab"].items()}
-        emb.idf = np.array(data["idf"], dtype=np.float32)
-        return emb
+@lru_cache(maxsize=1)
+def get_embedder() -> LocalEmbedder:
+    """Load the model once per process and reuse it."""
+    return LocalEmbedder()
 
 
 def main() -> None:
     from chunking import chunk_sections, embedding_text
 
     chunks = chunk_sections()
-    texts = [embedding_text(c) for c in chunks]
+    matrix = get_embedder().embed_many([embedding_text(c) for c in chunks])
 
-    embedder = LocalEmbedder().fit(texts)
-    matrix = embedder.embed_many(texts)
-
-    embedder.save(OUT_DIR / "embedder.json")
-    np.save(OUT_DIR / "embeddings.npy", matrix)
-    (OUT_DIR / "chunks.json").write_text(json.dumps(chunks, indent=2, ensure_ascii=False), encoding="utf-8")
+    np.save(BASE_DIR / "embeddings.npy", matrix)
+    (BASE_DIR / "chunks.json").write_text(json.dumps(chunks, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"Chunks embedded: {matrix.shape[0]}")
-    print(f"Vector size: {embedder.dim}")
+    print(f"Vector size: {matrix.shape[1]}")
 
 
 if __name__ == "__main__":

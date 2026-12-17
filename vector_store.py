@@ -1,6 +1,7 @@
 """ChromaDB vector store for the airline Q&A chunks, using LocalEmbedder vectors.
 
-ChromaDB never embeds anything itself: every vector comes from LocalEmbedder and
+ChromaDB never embeds anything itself: every vector comes from LocalEmbedder
+(the all-MiniLM-L6-v2 model shipped in models/) and
 is passed through embeddings= / query_embeddings=, and collections are opened with
 embedding_function=None so the default (model-downloading) function is never used.
 
@@ -15,12 +16,11 @@ from chromadb.config import Settings
 from chromadb.errors import NotFoundError
 
 from chunking import chunk_sections, embedding_text
-from embeddings import LocalEmbedder
+from embeddings import get_embedder
 from load_airline_qa import DATA_FILE
 
 BASE_DIR = Path(__file__).parent
 DB_DIR = BASE_DIR / "chroma_db"
-EMBEDDER_PATH = BASE_DIR / "embedder.json"
 COLLECTION_NAME = "airline_data"
 COLLECTION_METADATA = {"hnsw:space": "cosine"}
 
@@ -32,20 +32,17 @@ def get_client() -> chromadb.ClientAPI:
 
 
 def build_store(data_file: Path = DATA_FILE) -> int:
-    """Chunk the data, fit the embedder, and rebuild the collection from scratch.
+    """Chunk the data, embed it, and rebuild the collection from scratch.
 
-    The collection is deleted and recreated on every run: the vector size follows
-    the vocabulary, which changes whenever the data file changes, so upserting
-    into an existing collection is not safe.
+    The collection is deleted and recreated on every run, so chunks removed or
+    renumbered in the data file never linger, and a change of model (and so of
+    vector size) cannot clash with an existing collection.
     Returns the number of chunks stored.
     """
     chunks = chunk_sections(path=Path(data_file))
     texts = [c["text"] for c in chunks]          # stored and shown as the answer
     to_embed = [embedding_text(c) for c in chunks]  # question + answer, used for matching
-
-    embedder = LocalEmbedder().fit(to_embed)
-    embedder.save(EMBEDDER_PATH)  # search() must embed questions with this same vocabulary
-    vectors = embedder.embed_many(to_embed)
+    vectors = get_embedder().embed_many(to_embed)
 
     client = get_client()
     try:
@@ -79,14 +76,11 @@ def search(question: str, top_k: int = 3) -> list[dict]:
 
     Each result has text, title, score (cosine similarity = 1 - distance),
     section_id and category.
-    Returns an empty list if no word of the question is in the vocabulary.
+    Returns an empty list for an empty question.
     """
-    if not EMBEDDER_PATH.exists():
-        raise FileNotFoundError(f"{EMBEDDER_PATH.name} not found: run build_store() first.")
-    embedder = LocalEmbedder.load(EMBEDDER_PATH)
-    query_vec = embedder.embed(question, is_query=True)
-    if not query_vec.any():
+    if not question.strip():
         return []
+    query_vec = get_embedder().embed(question, is_query=True)
 
     collection = get_client().get_collection(COLLECTION_NAME, embedding_function=None)
     res = collection.query(

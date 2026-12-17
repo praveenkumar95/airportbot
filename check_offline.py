@@ -49,7 +49,7 @@ socket.socket.connect_ex = _guarded_connect_ex
 
 # Imports come after the patch so nothing can open a connection while loading.
 from chunking import chunk_sections, embedding_text  # noqa: E402
-from embeddings import LocalEmbedder  # noqa: E402
+from embeddings import get_embedder  # noqa: E402
 from load_airline_qa import load_qa_data  # noqa: E402
 from vector_store import build_store, search  # noqa: E402
 
@@ -83,13 +83,8 @@ def main() -> None:
     chunks = step("chunk", chunk_sections)
     print(f"[ OK ] chunk: {len(chunks)} chunks")
 
-    def embed():
-        texts = [embedding_text(c) for c in chunks]
-        emb = LocalEmbedder().fit(texts)
-        return emb, emb.embed_many(texts)
-
-    embedder, matrix = step("embed", embed)
-    print(f"[ OK ] embed: {matrix.shape[0]} vectors of size {embedder.dim}")
+    matrix = step("embed", lambda: get_embedder().embed_many([embedding_text(c) for c in chunks]))
+    print(f"[ OK ] embed: {matrix.shape[0]} vectors of size {matrix.shape[1]} (local all-MiniLM-L6-v2 model)")
 
     stored = step("store", build_store)
     print(f"[ OK ] store: {stored} chunks written to ChromaDB")

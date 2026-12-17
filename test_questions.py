@@ -1,217 +1,158 @@
-"""Test retrieval with the questions and expected answers from the Excel file.
+"""Test search quality and suggest THRESHOLD and SYNONYMS values.
 
-Each row's Question is sent to search(); the test passes if the top result comes
-from the same row (same ID). Off-topic questions are also run: they should
-score below THRESHOLD. The script then suggests a THRESHOLD value and SYNONYMS
-entries that would fix failures.
+Three sets of questions are run through search():
+  1. the questions from the Excel file (pass = top result is that row),
+  2. reworded questions from paraphrases.py (pass = top result is an expected row),
+  3. off-topic questions (pass = best score below THRESHOLD).
+
+The workbook questions are part of the text that is searched, so they are easy;
+the reworded questions are the real measure.
 
 Usage:
     python test_questions.py
 """
 
-import math
+import re
 import textwrap
 
 import embeddings
 from app import THRESHOLD
-from embeddings import STOPWORDS, LocalEmbedder, stem, tokenize
 from load_airline_qa import load_qa_data
-from vector_store import EMBEDDER_PATH, build_store, search
-
-# Questions that are not in the airline data: their best score counts as a wrong score.
-OFF_TOPIC = [
-    "How do I open a bank account?",
-    "What is the interest rate on my savings account?",
-    "I want to withdraw my salary",
-    "What is the weather in Paris?",
-    "Who won the football match?",
-    "How do I reset my email password?",
-]
+from paraphrases import OFF_TOPIC, PARAPHRASES
+from vector_store import build_store, search
 
 WIDTH = 100
+_STOP = set("a an and are be can do does for from get how i if in is it me my of on or the to what "
+            "when where which will with you your this that there".split())
 
 
 def short(text: str, n: int = 90) -> str:
     return textwrap.shorten(text, n, placeholder="...")
 
 
-def run_dataset_tests(df) -> list[dict]:
-    """Search every Excel question and compare the top section with the expected ID."""
+def top_hit(question: str) -> dict | None:
+    hits = search(question, top_k=1)
+    return hits[0] if hits else None
+
+
+def run_set(name: str, cases: list[tuple[str, tuple[str, ...]]], answers: dict, titles: dict) -> list[dict]:
+    """Run (question, expected IDs) cases; print PASS/FAIL with top section and score."""
+    print("=" * WIDTH)
+    print(name)
+    print("=" * WIDTH)
     results = []
-    for row in df.itertuples(index=False):
-        hits = search(row.Question, top_k=1)
-        top = hits[0] if hits else None
-        results.append({
-            "id": row.ID,
-            "question": row.Question,
-            "expected_answer": row.Answer,
-            "top_section": top["section_id"] if top else None,
-            "top_title": top["title"] if top else None,
-            "score": top["score"] if top else 0.0,
-            "passed": top is not None and top["section_id"] == row.ID,
-        })
+    for question, expected in cases:
+        hit = top_hit(question)
+        passed = hit is not None and hit["section_id"] in expected
+        score = hit["score"] if hit else 0.0
+        print(f"[{'PASS' if passed else 'FAIL'}] score {score:.3f}  top section: "
+              f"{hit['section_id'] if hit else '-'}  expected: {'/'.join(expected)}")
+        print(f"   Q:        {question}")
+        print(f"   Expected: {short(answers[expected[0]])}")
+        if not passed and hit:
+            print(f"   Got:      {hit['section_id']} - {titles[hit['section_id']]}")
+        results.append({"question": question, "expected": expected, "passed": passed, "score": score})
+    print()
     return results
 
 
-def run_off_topic_tests() -> list[dict]:
-    results = []
+def run_off_topic() -> list[float]:
+    print("=" * WIDTH)
+    print(f"OFF-TOPIC QUESTIONS (pass = best score below current THRESHOLD {THRESHOLD:.2f})")
+    print("=" * WIDTH)
+    scores = []
     for q in OFF_TOPIC:
-        hits = search(q, top_k=1)
-        top = hits[0] if hits else None
-        results.append({
-            "question": q,
-            "top_section": top["section_id"] if top else None,
-            "top_title": top["title"] if top else None,
-            "score": top["score"] if top else 0.0,
-        })
-    return results
+        hit = top_hit(q)
+        score = hit["score"] if hit else 0.0
+        scores.append(score)
+        got = f"{hit['section_id']} - {hit['title']}" if hit else "no match"
+        print(f"[{'PASS' if score < THRESHOLD else 'FAIL'}] score {score:.3f}  {q}")
+        print(f"   Top: {got}")
+    print()
+    return scores
 
 
-def print_dataset_results(results: list[dict]) -> None:
-    print("=" * WIDTH)
-    print("DATASET QUESTIONS (pass = top result comes from the expected section)")
-    print("=" * WIDTH)
-    for r in results:
-        status = "PASS" if r["passed"] else "FAIL"
-        print(f"[{status}] {r['id']}  score {r['score']:.3f}  top section: {r['top_section']}")
-        print(f"   Q:        {r['question']}")
-        print(f"   Expected: {short(r['expected_answer'])}")
-        if not r["passed"]:
-            print(f"   Got:      {r['top_section']} - {r['top_title']}")
-        print()
-
-
-def print_off_topic_results(results: list[dict], threshold: float) -> None:
-    print("=" * WIDTH)
-    print(f"OFF-TOPIC QUESTIONS (pass = best score below current THRESHOLD {threshold:.2f})")
-    print("=" * WIDTH)
-    for r in results:
-        status = "PASS" if r["score"] < threshold else "FAIL"
-        got = f"{r['top_section']} - {r['top_title']}" if r["top_section"] else "no match"
-        print(f"[{status}] score {r['score']:.3f}  {r['question']}")
-        print(f"   Top: {got}\n")
-
-
-def suggest_threshold(correct: list[float], wrong: list[float]) -> None:
+def suggest_threshold(correct: list[float], off_topic: list[float]) -> None:
     print("=" * WIDTH)
     print("THRESHOLD SUGGESTION")
     print("=" * WIDTH)
-    if not correct:
-        print("No correct matches, so there is nothing to base a threshold on.\n")
-        return
-    lowest_correct = min(correct)
-    highest_wrong = max(wrong) if wrong else 0.0
-    print(f"Lowest correct score: {lowest_correct:.3f}")
-    print(f"Highest wrong score:  {highest_wrong:.3f}  "
-          "(failed dataset questions and off-topic questions)")
-
+    lowest_correct, highest_wrong = min(correct), max(off_topic)
+    print(f"Lowest correct score:   {lowest_correct:.3f}  (passed workbook and reworded questions)")
+    print(f"Highest off-topic score: {highest_wrong:.3f}")
     if highest_wrong < lowest_correct:
-        suggestion = math.floor((lowest_correct + highest_wrong) / 2 * 100) / 100
-        print(f"Suggested THRESHOLD = {suggestion:.2f}  "
-              "(midpoint: accepts every correct match and rejects every wrong one)\n")
-        return
-
-    # Scores overlap: no value separates them, so pick the one that gets the most right.
-    candidates = sorted({round(s, 2) for s in correct + wrong} | {round(s + 0.01, 2) for s in correct + wrong})
-    best = max(
-        candidates,
-        key=lambda t: (sum(s >= t for s in correct) + sum(s < t for s in wrong), -t),
-    )
-    kept = sum(s >= best for s in correct)
-    rejected = sum(s < best for s in wrong)
-    print("The scores overlap, so no threshold separates them cleanly.")
-    print(f"Suggested THRESHOLD = {best:.2f}  (best trade-off: keeps {kept}/{len(correct)} "
-          f"correct answers, rejects {rejected}/{len(wrong)} wrong ones)\n")
+        mid = round((lowest_correct + highest_wrong) / 2, 2)
+        print(f"Suggested THRESHOLD = {mid:.2f}  (midpoint: keeps every correct answer, "
+              f"rejects every off-topic question). Current value: {THRESHOLD:.2f}\n")
+    else:
+        kept = sum(s >= THRESHOLD for s in correct)
+        print(f"The scores overlap, so no value separates them. At the current {THRESHOLD:.2f}: "
+              f"{kept}/{len(correct)} correct answers kept, "
+              f"{sum(s < THRESHOLD for s in off_topic)}/{len(off_topic)} off-topic rejected.\n")
+    print("A threshold cannot fix questions whose top result is the wrong row; see SYNONYMS below.\n")
 
 
-def suggest_synonyms(failures: list[dict], df, embedder: LocalEmbedder) -> None:
-    """For each failure, map question words missing from the data to key words of the expected answer.
-
-    Each suggestion is tried out by adding it to SYNONYMS temporarily and searching again.
-    """
+def suggest_synonyms(failures: list[dict], titles: dict) -> None:
+    """For each failed question, try mapping one of its words to the expected row's key words."""
     print("=" * WIDTH)
-    print("SYNONYMS SUGGESTIONS")
+    print("SYNONYMS SUGGESTIONS (each entry is tried out before it is suggested)")
     print("=" * WIDTH)
     if not failures:
         print("No failures: nothing to fix.\n")
         return
-
-    answers = dict(zip(df["ID"], df["Answer"]))
     fixes = {}
     for f in failures:
-        raw_words = [w for w in embeddings._NON_WORD.sub(" ", f["question"].lower()).split()
-                     if w not in STOPWORDS and w not in embeddings.SYNONYMS]
-        unknown = [w for w in dict.fromkeys(raw_words) if stem(w) not in embedder.vocab]
-
-        # Key words of the expected answer that the question does not already contain,
-        # ranked by IDF (rarest first); keep the word as written in the answer.
-        query_terms = set(tokenize(f["question"], apply_synonyms=True))
-        answer_words = {}
-        for w in embeddings._NON_WORD.sub(" ", answers[f["id"]].lower()).split():
-            t = stem(w)
-            if w not in STOPWORDS and t in embedder.vocab and t not in query_terms and not w.isdigit():
-                answer_words.setdefault(t, w)
-        ranked = sorted(answer_words, key=lambda t: -embedder.idf[embedder.vocab[t]])
-        target = " ".join(answer_words[t] for t in ranked[:2])
-
-        print(f"{f['id']}: {f['question']}")
-        if not unknown:
-            print("   Every word of this question is already in the data; the answer wins on other words.")
-            print("   A synonym will not help here: consider embedding each row's question with its answer.\n")
-            continue
-        if not target:
-            print(f"   Unknown words {unknown}, but no distinctive answer words to map them to.\n")
-            continue
-
-        print(f"   Words not in the data: {unknown}")
-        for word in unknown:
+        target_words = [w for w in re.findall(r"[a-z0-9]+", titles[f["expected"][0]].lower()) if w not in _STOP]
+        target = " ".join(target_words)
+        found = None
+        for word in dict.fromkeys(w for w in re.findall(r"[a-z0-9]+", f["question"].lower()) if w not in _STOP):
+            if word in embeddings.SYNONYMS:
+                continue
             embeddings.SYNONYMS[word] = target
             try:
-                hits = search(f["question"], top_k=1)
+                hit = top_hit(f["question"])
             finally:
                 del embeddings.SYNONYMS[word]
-            fixed = bool(hits) and hits[0]["section_id"] == f["id"]
-            new_score = hits[0]["score"] if hits else 0.0
-            print(f'   Try: "{word}": "{target}",   -> '
-                  f"{'FIXES it' if fixed else 'does not fix it'} (new top score {new_score:.3f})")
-            if fixed:
-                fixes[word] = target
-        print()
-
+            if hit and hit["section_id"] in f["expected"]:
+                found = (word, hit["score"])
+                break
+        print(f"{f['question']}  (want {f['expected'][0]}: {titles[f['expected'][0]]})")
+        if found:
+            print(f'   Suggest: "{found[0]}": "{target}",  -> fixes it (score {found[1]:.3f})')
+            fixes[found[0]] = target
+        else:
+            print("   No single-word synonym fixes this one.")
     if fixes:
-        print("Candidate SYNONYMS entries (each fixed its own question). Review before adding:")
-        print("prefer real synonyms of the word; skip general words such as 'happens' or 'know',")
-        print("which would pull unrelated questions toward this one answer.")
+        print("\nCandidate SYNONYMS entries. Review before adding: a common word mapped to one")
+        print("answer pulls unrelated questions toward that answer.")
         for k, v in fixes.items():
             print(f'    "{k}": "{v}",')
-        print()
+    print()
 
 
 def main() -> None:
     build_store()
-    embedder = LocalEmbedder.load(EMBEDDER_PATH)
     df = load_qa_data()
+    answers = dict(zip(df["ID"], df["Answer"]))
+    titles = dict(zip(df["ID"], df["Question"]))
 
-    dataset = run_dataset_tests(df)
-    off_topic = run_off_topic_tests()
+    workbook = run_set("WORKBOOK QUESTIONS (pass = top result is the same row)",
+                       [(q, (i,)) for i, q in zip(df["ID"], df["Question"])], answers, titles)
+    reworded = run_set("REWORDED QUESTIONS (pass = top result is an expected row)",
+                       PARAPHRASES, answers, titles)
+    off_topic = run_off_topic()
 
-    print_dataset_results(dataset)
-    print_off_topic_results(off_topic, THRESHOLD)
-
-    passed = sum(r["passed"] for r in dataset)
-    below = sum(r["passed"] and r["score"] < THRESHOLD for r in dataset)
     print("=" * WIDTH)
     print("SUMMARY")
     print("=" * WIDTH)
-    print(f"Dataset questions: {passed}/{len(dataset)} passed, {len(dataset) - passed} failed")
-    print(f"Correct matches below current THRESHOLD {THRESHOLD:.2f} (the app would say 'Sorry'): {below}")
-    print(f"Off-topic questions rejected at current THRESHOLD: "
-          f"{sum(r['score'] < THRESHOLD for r in off_topic)}/{len(off_topic)}\n")
+    for name, res in (("Workbook questions", workbook), ("Reworded questions", reworded)):
+        ok = sum(r["passed"] for r in res)
+        below = sum(r["passed"] and r["score"] < THRESHOLD for r in res)
+        print(f"{name}: {ok}/{len(res)} passed; {below} correct but below THRESHOLD (app would say 'Sorry')")
+    print(f"Off-topic questions rejected: {sum(s < THRESHOLD for s in off_topic)}/{len(off_topic)}\n")
 
-    correct = [r["score"] for r in dataset if r["passed"]]
-    wrong = [r["score"] for r in dataset if not r["passed"]] + [r["score"] for r in off_topic]
-    suggest_threshold(correct, wrong)
-    suggest_synonyms([r for r in dataset if not r["passed"]], df, embedder)
+    correct = [r["score"] for r in workbook + reworded if r["passed"]]
+    suggest_threshold(correct, off_topic)
+    suggest_synonyms([r for r in workbook + reworded if not r["passed"]], titles)
 
 
 if __name__ == "__main__":
