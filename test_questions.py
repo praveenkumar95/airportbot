@@ -1,158 +1,118 @@
-"""Test search quality and suggest THRESHOLD and SYNONYMS values.
+"""Measure answer quality on four question sets.
 
-Three sets of questions are run through search():
-  1. the questions from the Excel file (pass = top result is that row),
-  2. reworded questions from paraphrases.py (pass = top result is an expected row),
-  3. off-topic questions (pass = best score below THRESHOLD).
+  workbook  - the questions from the Excel file (expected: that row)
+  reworded  - paraphrases.py: reworded questions (used for tuning)
+  heldout   - heldout.py: REPORT ONLY, never used for tuning
+  off-topic - paraphrases.OFF_TOPIC: should be rejected ("Sorry")
 
-The workbook questions are part of the text that is searched, so they are easy;
-the reworded questions are the real measure.
+For in-scope sets it reports:
+  top-1 / top-3 / top-10  right answer ranked first / in the first 3 / in the first 10
+  shown right             the app shows the right answer (alone or as one of two)
+  two shown               "Did you mean..." with two answers (MARGIN)
+  wrongly rejected        the app says "Sorry" although the top answer is right
+For off-topic it reports how many the app rejects. It then suggests a THRESHOLD
+from the tuning sets only (workbook, reworded, off-topic): the lowest reranker
+score of a correct answer against the highest off-topic score.
 
 Usage:
-    python test_questions.py
+    python test_questions.py                  # summary + workbook/reworded failures
+    python test_questions.py --show-heldout   # also list held-out failures
 """
 
-import re
+import argparse
 import textwrap
 
-import embeddings
-from app import THRESHOLD
+from heldout import HELDOUT
 from load_airline_qa import load_qa_data
 from paraphrases import OFF_TOPIC, PARAPHRASES
-from vector_store import build_store, search
+from qa import MARGIN, THRESHOLD, decide, find
+from vector_store import build_store
 
 WIDTH = 100
-_STOP = set("a an and are be can do does for from get how i if in is it me my of on or the to what "
-            "when where which will with you your this that there".split())
+CANDIDATES = 10  # distinct answers requested per question
 
 
-def short(text: str, n: int = 90) -> str:
-    return textwrap.shorten(text, n, placeholder="...")
-
-
-def top_hit(question: str) -> dict | None:
-    hits = search(question, top_k=1)
-    return hits[0] if hits else None
-
-
-def run_set(name: str, cases: list[tuple[str, tuple[str, ...]]], answers: dict, titles: dict) -> list[dict]:
-    """Run (question, expected IDs) cases; print PASS/FAIL with top section and score."""
-    print("=" * WIDTH)
-    print(name)
-    print("=" * WIDTH)
-    results = []
+def evaluate(cases: list[tuple[str, tuple[str, ...]]]) -> list[dict]:
+    rows = []
     for question, expected in cases:
-        hit = top_hit(question)
-        passed = hit is not None and hit["section_id"] in expected
-        score = hit["score"] if hit else 0.0
-        print(f"[{'PASS' if passed else 'FAIL'}] score {score:.3f}  top section: "
-              f"{hit['section_id'] if hit else '-'}  expected: {'/'.join(expected)}")
-        print(f"   Q:        {question}")
-        print(f"   Expected: {short(answers[expected[0]])}")
-        if not passed and hit:
-            print(f"   Got:      {hit['section_id']} - {titles[hit['section_id']]}")
-        results.append({"question": question, "expected": expected, "passed": passed, "score": score})
-    print()
-    return results
+        hits = find(question, top_k=CANDIDATES)
+        ids = [h["section_id"] for h in hits]
+        shown = decide(hits)
+        rows.append({
+            "question": question,
+            "expected": expected,
+            "got": ids[:3],
+            "score": hits[0]["relevance"] if hits else float("-inf"),
+            "top1": bool(ids) and ids[0] in expected,
+            "top3": any(i in expected for i in ids[:3]),
+            "top10": any(i in expected for i in ids[:10]),
+            "status": shown["status"],
+            "shown_right": any(h["section_id"] in expected for h in shown["answers"]),
+        })
+    return rows
 
 
-def run_off_topic() -> list[float]:
-    print("=" * WIDTH)
-    print(f"OFF-TOPIC QUESTIONS (pass = best score below current THRESHOLD {THRESHOLD:.2f})")
-    print("=" * WIDTH)
-    scores = []
-    for q in OFF_TOPIC:
-        hit = top_hit(q)
-        score = hit["score"] if hit else 0.0
-        scores.append(score)
-        got = f"{hit['section_id']} - {hit['title']}" if hit else "no match"
-        print(f"[{'PASS' if score < THRESHOLD else 'FAIL'}] score {score:.3f}  {q}")
-        print(f"   Top: {got}")
-    print()
-    return scores
+def summarize(name: str, rows: list[dict]) -> str:
+    n = len(rows)
+    c = lambda key: sum(r[key] for r in rows)  # noqa: E731
+    two = sum(r["status"] == "choose" for r in rows)
+    wrongly_rejected = sum(r["top1"] and r["status"] == "sorry" for r in rows)
+    return (f"{name:9s} top-1 {c('top1'):2d}/{n} ({c('top1') / n:6.1%})  top-3 {c('top3'):2d}/{n} "
+            f"({c('top3') / n:6.1%})  top-10 {c('top10'):2d}/{n}  shown right {c('shown_right'):2d}/{n}  "
+            f"two shown {two:2d}  wrongly rejected {wrongly_rejected:2d}")
 
 
-def suggest_threshold(correct: list[float], off_topic: list[float]) -> None:
-    print("=" * WIDTH)
-    print("THRESHOLD SUGGESTION")
-    print("=" * WIDTH)
-    lowest_correct, highest_wrong = min(correct), max(off_topic)
-    print(f"Lowest correct score:   {lowest_correct:.3f}  (passed workbook and reworded questions)")
-    print(f"Highest off-topic score: {highest_wrong:.3f}")
-    if highest_wrong < lowest_correct:
-        mid = round((lowest_correct + highest_wrong) / 2, 2)
-        print(f"Suggested THRESHOLD = {mid:.2f}  (midpoint: keeps every correct answer, "
-              f"rejects every off-topic question). Current value: {THRESHOLD:.2f}\n")
-    else:
-        kept = sum(s >= THRESHOLD for s in correct)
-        print(f"The scores overlap, so no value separates them. At the current {THRESHOLD:.2f}: "
-              f"{kept}/{len(correct)} correct answers kept, "
-              f"{sum(s < THRESHOLD for s in off_topic)}/{len(off_topic)} off-topic rejected.\n")
-    print("A threshold cannot fix questions whose top result is the wrong row; see SYNONYMS below.\n")
-
-
-def suggest_synonyms(failures: list[dict], titles: dict) -> None:
-    """For each failed question, try mapping one of its words to the expected row's key words."""
-    print("=" * WIDTH)
-    print("SYNONYMS SUGGESTIONS (each entry is tried out before it is suggested)")
-    print("=" * WIDTH)
-    if not failures:
-        print("No failures: nothing to fix.\n")
-        return
-    fixes = {}
-    for f in failures:
-        target_words = [w for w in re.findall(r"[a-z0-9]+", titles[f["expected"][0]].lower()) if w not in _STOP]
-        target = " ".join(target_words)
-        found = None
-        for word in dict.fromkeys(w for w in re.findall(r"[a-z0-9]+", f["question"].lower()) if w not in _STOP):
-            if word in embeddings.SYNONYMS:
-                continue
-            embeddings.SYNONYMS[word] = target
-            try:
-                hit = top_hit(f["question"])
-            finally:
-                del embeddings.SYNONYMS[word]
-            if hit and hit["section_id"] in f["expected"]:
-                found = (word, hit["score"])
-                break
-        print(f"{f['question']}  (want {f['expected'][0]}: {titles[f['expected'][0]]})")
-        if found:
-            print(f'   Suggest: "{found[0]}": "{target}",  -> fixes it (score {found[1]:.3f})')
-            fixes[found[0]] = target
-        else:
-            print("   No single-word synonym fixes this one.")
-    if fixes:
-        print("\nCandidate SYNONYMS entries. Review before adding: a common word mapped to one")
-        print("answer pulls unrelated questions toward that answer.")
-        for k, v in fixes.items():
-            print(f'    "{k}": "{v}",')
-    print()
+def print_failures(name: str, rows: list[dict], titles: dict) -> None:
+    fails = [r for r in rows if not r["top1"]]
+    print(f"\n{name}: {len(fails)} top-1 failures")
+    for r in fails:
+        print(f"  [{'top-3' if r['top3'] else 'MISS '}] {r['question']}")
+        print(f"      want {'/'.join(r['expected'])} ({textwrap.shorten(titles[r['expected'][0]], 60)}); "
+              f"got {', '.join(r['got'])}  score {r['score']:.3f}  app: {r['status']}")
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--show-heldout", action="store_true", help="list held-out failures (report only)")
+    args = parser.parse_args()
+
     build_store()
     df = load_qa_data()
-    answers = dict(zip(df["ID"], df["Answer"]))
     titles = dict(zip(df["ID"], df["Question"]))
 
-    workbook = run_set("WORKBOOK QUESTIONS (pass = top result is the same row)",
-                       [(q, (i,)) for i, q in zip(df["ID"], df["Question"])], answers, titles)
-    reworded = run_set("REWORDED QUESTIONS (pass = top result is an expected row)",
-                       PARAPHRASES, answers, titles)
-    off_topic = run_off_topic()
+    workbook = evaluate([(q, (i,)) for i, q in zip(df["ID"], df["Question"])])
+    reworded = evaluate(PARAPHRASES)
+    heldout = evaluate(HELDOUT)
+    off_hits = [find(q, top_k=CANDIDATES) for q in OFF_TOPIC]
+    off_scores = [h[0]["relevance"] if h else float("-inf") for h in off_hits]
+    off_rejected = sum(decide(h)["status"] == "sorry" for h in off_hits)
 
     print("=" * WIDTH)
-    print("SUMMARY")
+    print(f"RESULTS (THRESHOLD {THRESHOLD}, MARGIN {MARGIN})")
     print("=" * WIDTH)
-    for name, res in (("Workbook questions", workbook), ("Reworded questions", reworded)):
-        ok = sum(r["passed"] for r in res)
-        below = sum(r["passed"] and r["score"] < THRESHOLD for r in res)
-        print(f"{name}: {ok}/{len(res)} passed; {below} correct but below THRESHOLD (app would say 'Sorry')")
-    print(f"Off-topic questions rejected: {sum(s < THRESHOLD for s in off_topic)}/{len(off_topic)}\n")
+    print(summarize("workbook", workbook))
+    print(summarize("reworded", reworded))
+    print(summarize("heldout", heldout))
+    print(f"{'off-topic':9s} rejected {off_rejected}/{len(OFF_TOPIC)}   "
+          f"top scores: {', '.join(f'{s:.2f}' for s in off_scores)}")
 
-    correct = [r["score"] for r in workbook + reworded if r["passed"]]
-    suggest_threshold(correct, off_topic)
-    suggest_synonyms([r for r in workbook + reworded if not r["passed"]], titles)
+    print_failures("workbook", workbook, titles)
+    print_failures("reworded", reworded, titles)
+    if args.show_heldout:
+        print_failures("heldout (report only)", heldout, titles)
+
+    # Threshold from the tuning sets only (never the held-out set).
+    correct = [r["score"] for r in workbook + reworded if r["top1"]]
+    print("\n" + "=" * WIDTH)
+    print("THRESHOLD (from workbook, reworded and off-topic sets only)")
+    print("=" * WIDTH)
+    lo = min(correct)
+    above = sorted(s for s in off_scores if s >= lo)
+    below = max((s for s in off_scores if s < lo), default=float("-inf"))
+    print(f"lowest correct score {lo:.3f}; highest off-topic score below it {below:.3f}")
+    print(f"suggested THRESHOLD = {(lo + below) / 2:.3f} (keeps every correct tuning answer); current {THRESHOLD}")
+    print(f"off-topic questions scoring above every threshold that keeps all correct answers: {len(above)} "
+          f"({', '.join(f'{s:.2f}' for s in above)})")
 
 
 if __name__ == "__main__":

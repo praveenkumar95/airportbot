@@ -47,13 +47,20 @@ def _guarded_connect_ex(self, address):
 socket.socket.connect = _guarded_connect
 socket.socket.connect_ex = _guarded_connect_ex
 
+# This check covers the local pipeline only; the optional OpenAI fallback
+# (llm_fallback.py) is the one part that needs the network, so it is turned off.
+import os  # noqa: E402
+
+os.environ["RAG_ONLY"] = "1"
+
 # Imports come after the patch so nothing can open a connection while loading.
-from chunking import chunk_sections, embedding_text  # noqa: E402
 from embeddings import get_embedder  # noqa: E402
 from load_airline_qa import load_qa_data  # noqa: E402
-from vector_store import build_store, search  # noqa: E402
+from qa import answer_question  # noqa: E402
+from vector_store import build_store, index_entries, load_answers  # noqa: E402
 
 TEST_QUESTION = "How much does it cost to add extra baggage?"
+OFF_TOPIC_QUESTION = "What is the capital of Australia?"
 
 
 def step(name: str, func):
@@ -80,21 +87,28 @@ def main() -> None:
     df = step("load", load_qa_data)
     print(f"[ OK ] load: {len(df)} Q&A rows")
 
-    chunks = step("chunk", chunk_sections)
-    print(f"[ OK ] chunk: {len(chunks)} chunks")
+    entries = step("index", lambda: index_entries(load_answers()))
+    print(f"[ OK ] index: {len(entries)} entries (questions, paraphrases, question+answer)")
 
-    matrix = step("embed", lambda: get_embedder().embed_many([embedding_text(c) for c in chunks]))
+    matrix = step("embed", lambda: get_embedder().embed_many([e["text"] for e in entries]))
     print(f"[ OK ] embed: {matrix.shape[0]} vectors of size {matrix.shape[1]} (local all-MiniLM-L6-v2 model)")
 
     stored = step("store", build_store)
-    print(f"[ OK ] store: {stored} chunks written to ChromaDB")
+    print(f"[ OK ] store: {stored} answers written to ChromaDB")
 
-    hits = step("search", lambda: search(TEST_QUESTION))
-    if not hits:
-        print(f"[FAIL] search: no results for {TEST_QUESTION!r}")
+    result = step("search + rerank", lambda: answer_question(TEST_QUESTION))
+    if not result["answers"]:
+        print(f"[FAIL] search + rerank: no answer for {TEST_QUESTION!r}")
         sys.exit(1)
-    print(f"[ OK ] search: top match {hits[0]['section_id']} ({hits[0]['score']:.3f}) "
-          f"for {TEST_QUESTION!r}")
+    top = result["matches"][0]
+    print(f"[ OK ] search + rerank: top match {top['section_id']} (similarity {top['score']:.3f}, "
+          f"reranker {top['relevance']:.2f}) for {TEST_QUESTION!r}")
+
+    off = step("off-topic", lambda: answer_question(OFF_TOPIC_QUESTION))
+    if off["status"] != "sorry":
+        print(f"[FAIL] off-topic: expected 'sorry' for {OFF_TOPIC_QUESTION!r}, got {off['status']!r}")
+        sys.exit(1)
+    print(f"[ OK ] off-topic: 'sorry' for {OFF_TOPIC_QUESTION!r} (OpenAI fallback off, no network used)")
 
     # A library may catch a refused connection and carry on silently; treat that as a failure too.
     if blocked_attempts:

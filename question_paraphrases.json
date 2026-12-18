@@ -1,0 +1,502 @@
+{
+  "Q001": [
+    "What are the ways to make a booking with SkyNova?",
+    "Where do I purchase SkyNova flights?",
+    "Can I reserve a flight through a travel agent?",
+    "How do I make a flight reservation?",
+    "Can I book by calling your contact centre?",
+    "What is the cheapest way to buy a flight?",
+    "Is it possible to book flights in the mobile app?",
+    "What channels can I use to get a ticket?"
+  ],
+  "Q002": [
+    "Can I make a reservation for another passenger?",
+    "Can I purchase a flight on behalf of a colleague?",
+    "Can I use my credit card to pay for another traveller's ticket?",
+    "How do I book travel for a different person?",
+    "Which name do I enter when booking for someone else?",
+    "Do I have to be on the flight if I paid for the booking?",
+    "Booking a trip for my parents",
+    "Will the cardholder need to show the card at check-in?"
+  ],
+  "Q003": [
+    "How can I check that my reservation went through?",
+    "Where do I find my booking reference?",
+    "Will I get an email after I pay?",
+    "What is a PNR and where do I get it?",
+    "I paid but am not sure my flight is booked",
+    "Where can I see my e-ticket number?",
+    "How do I verify my reservation status?",
+    "Is my ticket confirmed once payment is done?"
+  ],
+  "Q004": [
+    "Is there a way to keep a price for a few days?",
+    "What is Fare Lock?",
+    "How long can you hold a ticket price?",
+    "Can I save a fare while I decide?",
+    "Is there a fee to hold a booking?",
+    "Do I have to pay straight away when booking?",
+    "Can I put a flight on hold for 72 hours?",
+    "Is the hold fee taken off the final price?"
+  ],
+  "Q005": [
+    "Compare the economy fare options",
+    "What does Economy Flex give me?",
+    "Which economy fare allows free changes?",
+    "What do I get with Economy Classic?",
+    "Explain the fare types",
+    "Which fare is fully refundable in economy?",
+    "What are the economy ticket classes?",
+    "Does Economy Light allow changes?"
+  ],
+  "Q006": [
+    "Is a return flight required or can I fly in just one direction?",
+    "Can I book a multi-city trip?",
+    "Can I buy a return ticket?",
+    "Are one-way flights available?",
+    "Can I book a multi-stop itinerary?",
+    "Do I have to book a round trip?",
+    "Can I book only the outbound flight?",
+    "What trip types can I book online?"
+  ],
+  "Q007": [
+    "How do I correct a name on my booking?",
+    "I entered the wrong name when booking",
+    "Can you fix a spelling mistake in my name?",
+    "Is a name correction free?",
+    "My surname is wrong on the reservation",
+    "How many letters can be changed in a name?",
+    "Can I change the passenger name?",
+    "The ticket has an error in my first name"
+  ],
+  "Q008": [
+    "What is the carry-on allowance?",
+    "Maximum size and weight for carry-on bags",
+    "How heavy can my carry-on be?",
+    "Can I bring a laptop bag as well as a cabin bag?",
+    "How many bags can I take on board in Business?",
+    "Is there a weight limit for cabin luggage?",
+    "Can I bring a personal item in addition to my carry-on?",
+    "What size suitcase fits in the overhead bin?"
+  ],
+  "Q009": [
+    "How much checked luggage is included in my fare?",
+    "What weight of hold luggage is included?",
+    "Does Economy Light include a checked bag?",
+    "What is the baggage allowance for Business Class?",
+    "Where can I see my luggage allowance?",
+    "How many suitcases can I check?",
+    "Free baggage allowance per ticket",
+    "What checked bag weight comes with Economy Flex?"
+  ],
+  "Q010": [
+    "Can I add a bag to my booking?",
+    "How do I purchase additional luggage?",
+    "Is it cheaper to buy extra bags online?",
+    "Until when can I add baggage before my flight?",
+    "I need more baggage allowance than my fare includes",
+    "Where do I pay for an extra checked bag?",
+    "Can I buy extra luggage at the airport?",
+    "Pre-book additional baggage"
+  ],
+  "Q011": [
+    "What is the fee for a bag that weighs too much?",
+    "How much do you charge per extra kilo?",
+    "What is the maximum weight for a single bag?",
+    "Can I check a bag heavier than 32 kg?",
+    "My luggage exceeds the weight limit",
+    "What if my suitcase weighs more than my allowance?",
+    "Can I send heavy items as cargo?",
+    "Is there a penalty for heavy checked bags?"
+  ],
+  "Q012": [
+    "My suitcase didn't come out on the belt",
+    "How do I report lost luggage?",
+    "What is a Property Irregularity Report?",
+    "How can I track my delayed bag?",
+    "Where is the Baggage Services desk?",
+    "Will you deliver my bag to my home when it is found?",
+    "My luggage didn't arrive with me",
+    "Bag left behind at the departure airport"
+  ],
+  "Q013": [
+    "How do I make a claim for a damaged suitcase?",
+    "My luggage arrived with a crack in it",
+    "What is the deadline to report bag damage?",
+    "Where is the online claims form for damaged baggage?",
+    "What do I need to include in a baggage damage claim?",
+    "The wheels came off my bag during the trip",
+    "Will you pay for repairs to my bag?",
+    "Report damage to checked baggage"
+  ],
+  "Q014": [
+    "What is the liquid limit in hand luggage?",
+    "Can I take toiletries on board?",
+    "Can I bring medicine in my carry-on?",
+    "Is baby food allowed through security?",
+    "How big can liquid containers be in cabin baggage?",
+    "Do liquids need to be in a clear bag?",
+    "Can I take a water bottle through security?",
+    "Rules for creams and gels in carry-on"
+  ],
+  "Q015": [
+    "Can I check in my surfboard?",
+    "How do I travel with a bicycle?",
+    "Is sports equipment part of my baggage allowance?",
+    "Do I need to register my skis in advance?",
+    "How should I pack a bicycle for a flight?",
+    "Can I bring my diving gear?",
+    "Large sporting items on flights",
+    "How far in advance must I register oversized equipment?"
+  ],
+  "Q016": [
+    "What items are prohibited on flights?",
+    "Can I bring fireworks?",
+    "Where should lithium batteries go?",
+    "Are weapons allowed in checked luggage?",
+    "Are spare batteries allowed in hold luggage?",
+    "Dangerous goods list",
+    "Can I take a gas canister?",
+    "Banned items in luggage"
+  ],
+  "Q017": [
+    "How far ahead can I check in on the website?",
+    "When does online check-in close?",
+    "Can I check in 2 days before my flight?",
+    "What is the latest time to check in online?",
+    "Is online check-in available 48 hours before departure?",
+    "When can I start checking in through the app?",
+    "Internet check-in window",
+    "Is it too late to check in online?"
+  ],
+  "Q018": [
+    "Recommended arrival time for international departures",
+    "What time do check-in counters close?",
+    "Is 2 hours enough before a domestic departure?",
+    "What time should I leave for the airport?",
+    "Airport arrival advice",
+    "Is 3 hours before an international flight necessary?",
+    "When does the check-in desk shut?",
+    "What is the latest I can arrive to check a bag?"
+  ],
+  "Q019": [
+    "Can I add my boarding pass to Apple Wallet or Google Wallet?",
+    "Do I need to print my boarding pass?",
+    "Electronic boarding pass",
+    "How do I download my boarding pass?",
+    "Is a paper boarding pass required?",
+    "Where do I find my boarding pass in the app?",
+    "Do all airports accept mobile boarding passes?",
+    "Paperless boarding"
+  ],
+  "Q020": [
+    "Which travel documents are required for my flight?",
+    "How long must my passport be valid?",
+    "Can I fly domestically with a national ID card?",
+    "Is a visa checked at the airport?",
+    "What do I need to show at the check-in desk?",
+    "Passport validity rules",
+    "Do I need my booking reference at the airport?",
+    "Travel document requirements"
+  ],
+  "Q021": [
+    "How do I select a seat?",
+    "Do I have to pay to reserve a seat?",
+    "Can I get a window seat?",
+    "Can I pick a seat at online check-in?",
+    "Which fares include free seat choice?",
+    "Seat reservation",
+    "Can I sit next to my partner?",
+    "How much does it cost to choose an aisle seat?"
+  ],
+  "Q022": [
+    "How late can I get to the gate?",
+    "Boarding cut-off time",
+    "Will I be let on if I arrive at the gate late?",
+    "How many minutes before departure is boarding closed?",
+    "When do the doors close for boarding?",
+    "Last call for boarding",
+    "Can I still board 15 minutes before departure?",
+    "Gate closure"
+  ],
+  "Q023": [
+    "How do I rebook to a later date?",
+    "Is there a fee to change my flight?",
+    "Change my departure date online",
+    "Can I modify my booking?",
+    "How do I switch to an earlier flight?",
+    "What does it cost to change dates?",
+    "Reschedule my trip",
+    "Where is the Change Flight option?"
+  ],
+  "Q024": [
+    "Is my ticket refundable?",
+    "What refund do I get when cancelling?",
+    "Can I get a refund on an Economy Light fare?",
+    "Are Business fares refundable?",
+    "Can I get airport taxes back?",
+    "Refund policy",
+    "How do cancellations and refunds work?",
+    "Which fares are non-refundable?"
+  ],
+  "Q025": [
+    "How many days until the refund is processed?",
+    "Refund processing time",
+    "I'm still waiting for my refund",
+    "Why hasn't my refund reached my card?",
+    "How long until the money is back in my account?",
+    "Refund timeline",
+    "How soon will I be reimbursed?",
+    "When do refunds show up on a credit card statement?"
+  ],
+  "Q026": [
+    "24 hour cancellation policy",
+    "Can I change my mind right after booking?",
+    "Free cancellation window",
+    "I just booked by mistake, can I cancel without a fee?",
+    "Does the 24-hour rule apply to last-minute bookings?",
+    "Grace period for cancelling a new booking",
+    "Cancel a booking made yesterday free of charge",
+    "Is cancellation free shortly after purchase?"
+  ],
+  "Q027": [
+    "I didn't make it to my flight in time",
+    "Will my return flight be cancelled if I skip the first one?",
+    "Can I rebook after missing my flight?",
+    "I got stuck in traffic and the plane left without me",
+    "Missed departure",
+    "Do I lose my ticket if I miss the flight?",
+    "Is there a fee to rebook a missed flight?",
+    "Arrived after the flight departed"
+  ],
+  "Q028": [
+    "Is my ticket transferable?",
+    "Can a friend travel instead of me?",
+    "Can I sell my ticket?",
+    "Swap my booking to another traveller",
+    "Can my wife fly on my ticket?",
+    "Ticket transfer policy",
+    "Can I pass my booking to a colleague?",
+    "Does the traveller have to be the person named on the ticket?"
+  ],
+  "Q029": [
+    "How do I get flight delay notifications?",
+    "Is there a live tracker for departures?",
+    "Do you send SMS alerts about delays?",
+    "How do I find out about schedule changes?",
+    "Delay alerts",
+    "Will I get an email about a delay?",
+    "How can I see if my flight is on time?",
+    "App notifications for flight changes"
+  ],
+  "Q030": [
+    "You cancelled my flight, will I be rebooked?",
+    "Can I get a full refund if my flight is cancelled by you?",
+    "Rebooking after a cancellation",
+    "My flight was called off",
+    "Can I choose another date after a cancellation?",
+    "Is rebooking free when a flight is cancelled?",
+    "Cancelled flight options",
+    "What do I do when SkyNova cancels my trip?"
+  ],
+  "Q031": [
+    "Do you give meal vouchers for delays?",
+    "Accommodation during a long delay",
+    "Food during a long delay",
+    "Is hotel transport provided after a cancellation?",
+    "Care for passengers during a delay",
+    "Do I get anything to eat after waiting 3 hours?",
+    "Who pays for my hotel when the flight is postponed to tomorrow?",
+    "Delay assistance with meals and lodging"
+  ],
+  "Q032": [
+    "Do you pay compensation when flights are late?",
+    "Is a weather delay eligible for compensation?",
+    "How do I submit a delay claim?",
+    "Air traffic control delay compensation",
+    "Am I owed anything for a 5 hour delay?",
+    "What regulations cover delay compensation?",
+    "Compensation for late arrival",
+    "Can I claim for a delay caused by the airline?"
+  ],
+  "Q033": [
+    "What if my inbound flight makes me miss my transfer?",
+    "Will you rebook my connection automatically?",
+    "Where is the transfer desk?",
+    "Tight connection and the first leg is late",
+    "What happens if my layover is too short after a delay?",
+    "Connections on separate bookings",
+    "Rebooking onto the next connection",
+    "I'll land after my onward flight leaves"
+  ],
+  "Q034": [
+    "How do I book special assistance?",
+    "Is wheelchair help free?",
+    "Mobility assistance at the airport",
+    "How far ahead must I request a wheelchair?",
+    "Can I get help with boarding?",
+    "Reduced mobility passenger support",
+    "Request PRM assistance",
+    "I need help at security and boarding"
+  ],
+  "Q035": [
+    "Pregnancy travel rules",
+    "Do I need a doctor's letter to fly pregnant?",
+    "Until which week of pregnancy can I travel?",
+    "Flying while expecting twins",
+    "Is a medical certificate required after 28 weeks?",
+    "Expecting a baby, can I still take a flight?",
+    "Pregnancy cut-off for flying",
+    "Late pregnancy flight restrictions"
+  ],
+  "Q036": [
+    "Unaccompanied minor service",
+    "Can a child fly without an adult?",
+    "Is there a fee for unaccompanied minors?",
+    "Can teenagers travel without parents?",
+    "Minimum age to fly alone",
+    "How do I book a flight for a child travelling solo?",
+    "Does a 14 year old need the minor service?",
+    "Kids flying unaccompanied"
+  ],
+  "Q037": [
+    "How do I book for a baby under 2?",
+    "Can my baby sit on my lap?",
+    "Can I buy a seat for my infant?",
+    "Do I need a car seat for my baby on the plane?",
+    "Is there a discount for infants?",
+    "Travelling with a newborn",
+    "Child ticket for a 1 year old",
+    "Do babies fly free?"
+  ],
+  "Q038": [
+    "Pet travel policy",
+    "How heavy can a pet in the cabin be?",
+    "Can large dogs fly in the hold?",
+    "Are service dogs allowed in the cabin?",
+    "Do I need to book my pet in advance?",
+    "Flying with animals",
+    "Can my puppy come with me in the cabin?",
+    "Pet carrier weight limit"
+  ],
+  "Q039": [
+    "Dietary meal options",
+    "Can I get a gluten-free meal?",
+    "How do I order a vegan meal?",
+    "Kosher food on board",
+    "Diabetic meal on flights",
+    "When must I request a special meal?",
+    "Child meal on the plane",
+    "Food allergies and special diets"
+  ],
+  "Q040": [
+    "Inflight wifi availability",
+    "Is messaging free on board?",
+    "Can I buy a browsing package on the plane?",
+    "Do Business Class passengers get free Wi-Fi?",
+    "Is there wireless internet on long-haul flights?",
+    "Can I send WhatsApp messages in the air?",
+    "Onboard internet connection",
+    "Wi-Fi on short flights"
+  ],
+  "Q041": [
+    "Do you serve meals on flights?",
+    "Are drinks complimentary?",
+    "Do I get a meal on a 2 hour flight?",
+    "Is catering included in the fare?",
+    "Food on short-haul flights",
+    "Do long flights include dinner?",
+    "Is there anything to eat on board?",
+    "Complimentary food and beverages"
+  ],
+  "Q042": [
+    "Are electronic devices allowed in flight?",
+    "Flight mode rules",
+    "Is Bluetooth allowed on the aircraft?",
+    "Can I keep my phone on in airplane mode?",
+    "Using Bluetooth headphones on board",
+    "Do I need to switch off my phone?",
+    "Can I text during the flight?",
+    "Mobile phone policy on board"
+  ],
+  "Q043": [
+    "Seat-back screens",
+    "Can I stream shows to my tablet?",
+    "What entertainment is on short flights?",
+    "Do you have games and music on the plane?",
+    "Entertainment system on long-haul",
+    "Can I watch content on my own device?",
+    "Inflight entertainment options",
+    "Ways to pass time on the plane"
+  ],
+  "Q044": [
+    "How do I bid for an upgrade?",
+    "Can I use miles to upgrade?",
+    "Can I buy an upgrade at the airport?",
+    "Upgrade to a higher cabin",
+    "Is there an upgrade option at check-in?",
+    "How much does a Business Class upgrade cost?",
+    "Move from Economy to Business",
+    "Upgrade offers"
+  ],
+  "Q045": [
+    "Do you have a loyalty scheme?",
+    "How do I earn miles?",
+    "What can I spend miles on?",
+    "Can I earn miles with hotels and car rentals?",
+    "Is the miles program free?",
+    "Tell me about SkyNova Miles",
+    "Airline rewards scheme",
+    "Partner earning options"
+  ],
+  "Q046": [
+    "How do I register for the loyalty program?",
+    "Become a SkyNova Miles member",
+    "Is membership free?",
+    "Enrol in the rewards program",
+    "Joining the frequent flyer club",
+    "How do I make sure I earn miles on my booking?",
+    "Get a membership number",
+    "Register for miles in the app"
+  ],
+  "Q047": [
+    "Retro credit for a past flight",
+    "How do I request miles for a flight I already took?",
+    "Add my loyalty number after flying",
+    "How long do I have to request retroactive miles?",
+    "Forgot my frequent flyer number at booking",
+    "What do I need to claim miles after travel?",
+    "Can I still earn miles if I didn't enter my number?",
+    "Retroactive mileage request"
+  ],
+  "Q048": [
+    "Will I lose my miles if I don't fly?",
+    "Mileage expiry rules",
+    "When do unused miles disappear?",
+    "How do I keep my miles active?",
+    "Miles expiration after inactivity",
+    "Do miles last forever?",
+    "My account has been inactive for two years",
+    "Keeping miles from expiring"
+  ],
+  "Q049": [
+    "Elite status levels",
+    "Benefits of Gold membership",
+    "Does Platinum give lounge access?",
+    "How many loyalty tiers are there?",
+    "What does Blue tier include?",
+    "Priority boarding with status",
+    "Frequent flyer status benefits",
+    "Membership levels explained"
+  ],
+  "Q050": [
+    "Award tickets for other people",
+    "How do I add a nominee?",
+    "How many nominees can I have?",
+    "Use my miles to fly my children",
+    "Can my partner travel on my miles?",
+    "Book a reward flight for my mother",
+    "Who can I spend my miles on?",
+    "Share miles with relatives"
+  ]
+}

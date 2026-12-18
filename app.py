@@ -5,6 +5,9 @@ computer can reach it. The page is fully self-contained (inline CSS, no
 JavaScript, no external fonts, scripts or styles), and a Content-Security-Policy
 header stops the browser from loading anything from elsewhere.
 
+Questions the FAQ cannot answer are sent to OpenAI if OPENAI_API_KEY is set
+(environment or .env); see llm_fallback.py. Set RAG_ONLY=1 to keep everything local.
+
 Usage:
     python app.py   then open http://127.0.0.1:3000
 """
@@ -15,17 +18,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from vector_store import build_store, search
+from qa import MARGIN, NOT_FOUND, THRESHOLD, TOP_K, answer_question  # noqa: F401 (re-exported)
+from vector_store import build_store
 
 HOST = "127.0.0.1"  # loopback only: not reachable from other computers
 PORT = 3000
 DATA_FILE = Path(__file__).parent / "Airline_QA_Dataset_for_LLM_Training.xlsx"
-TOP_K = 3
-# Best-match scores below this are treated as "not in the data". Set by
-# test_questions.py with the all-MiniLM-L6-v2 model: correct answers scored
-# 0.436 and up, off-topic questions 0.321 at most; 0.38 is the midpoint.
-THRESHOLD = 0.38
-NOT_FOUND = "Sorry, I couldn't find that in the airline data."
 MAX_QUESTION_LEN = 500
 
 REQUEST_TIMEOUT = 10  # seconds an idle connection may stay open before it is dropped
@@ -54,6 +52,10 @@ PAGE = """<!DOCTYPE html>
   .card {{ background: #fff; border: 1px solid #dde1e7; border-radius: 8px; padding: 16px 20px;
           margin-bottom: 16px; }}
   .answer {{ font-size: 1.05rem; line-height: 1.5; }}
+  .answer h3 {{ font-size: 1.05rem; margin: 0 0 6px; }}
+  .answer p {{ margin: 0; }}
+  .choose {{ font-weight: 600; margin: 0 0 8px; }}
+  .answer p.note {{ margin-top: 8px; color: #5b6475; font-size: 0.85rem; }}
   .none {{ color: #8a3b12; }}
   h2 {{ font-size: 1rem; margin: 0 0 12px; color: #5b6475; }}
   ol {{ margin: 0; padding-left: 20px; }}
@@ -79,16 +81,29 @@ PAGE = """<!DOCTYPE html>
 
 
 def render_results(question: str) -> str:
-    """Return the HTML for the answer and top matches (all text escaped)."""
+    """Return the HTML for the answer(s) and top matches (all text escaped)."""
     if not question:
         return ""
-    hits = search(question, top_k=TOP_K)
-    best = hits[0] if hits else None
+    # The lock covers only the local search, so a slow OpenAI call does not block other requests.
+    result = answer_question(question, lock=_search_lock)
+    hits = result["matches"]
 
-    if best is None or best["score"] < THRESHOLD:
+    def card(hit: dict) -> str:
+        # The matched question is shown as a heading, so replies like "Yes. ..." keep their context.
+        return (f'<div class="card answer"><h3>{html.escape(hit["title"])}</h3>'
+                f'<p>{html.escape(hit["text"])}</p></div>')
+
+    if result["status"] == "sorry":
         answer = f'<div class="card answer none">{html.escape(NOT_FOUND)}</div>'
+    elif result["status"] == "llm":
+        answer = ('<div class="card answer"><h3>AI answer</h3>'
+                  f'<p>{html.escape(result["answers"][0]["text"])}</p>'
+                  '<p class="note">Not found in the SkyNova FAQ, so this answer was written by OpenAI '
+                  'and may be inaccurate.</p></div>')
+    elif result["status"] == "choose":
+        answer = '<p class="choose">Did you mean...</p>' + "".join(card(h) for h in result["answers"])
     else:
-        answer = f'<div class="card answer">{html.escape(best["text"])}</div>'
+        answer = card(result["answers"][0])
 
     if not hits:
         return answer
@@ -112,8 +127,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         question = parse_qs(url.query).get("q", [""])[0].strip()[:MAX_QUESTION_LEN]
         try:
-            with _search_lock:
-                results = render_results(question)
+            results = render_results(question)
         except Exception as exc:  # show a message instead of dropping the connection
             self.log_error("search failed: %r", exc)
             results = '<div class="card none">Something went wrong while searching. See the server log.</div>'
@@ -136,7 +150,7 @@ def main() -> None:
         raise SystemExit(f"Data file not found: {DATA_FILE}")
     print(f"Rebuilding the store from {DATA_FILE.name} ...")
     count = build_store(DATA_FILE)
-    print(f"Stored {count} chunks.")
+    print(f"Indexed {count} answers.")
 
     # A thread per connection, so one slow or idle browser connection cannot block the others.
     server = ThreadingHTTPServer((HOST, PORT), Handler)

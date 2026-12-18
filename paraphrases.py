@@ -16,6 +16,28 @@ OFF_TOPIC: list[str] = [
     "What is the weather in Paris?",
     "Who won the football match?",
     "How do I reset my email password?",
+    # near-domain: travel-related, but not answered by the airline data
+    "Can I rent a car at the airport?",
+    "How much is a taxi from the airport to the city?",
+    "What is the best hotel near the airport?",
+    "Do I need travel insurance?",
+    "What time does duty free open?",
+    "Which terminal does Emirates use?",
+    "Can I bring my dog on a train?",
+    "How do I book a train ticket?",
+    "Where can I park my car at the airport?",
+    "How do I apply for a new passport?",
+    "What vaccinations do I need for Thailand?",
+    "How do I cancel my hotel reservation?",
+    "Do you sell gift cards?",
+    "Who is the CEO of SkyNova?",
+    # unrelated
+    "What is the exchange rate for euros?",
+    "Can you recommend restaurants in Rome?",
+    "What is the capital of Australia?",
+    "How do I change my mobile phone plan?",
+    "When is the next bus downtown?",
+    "How do I file my tax return?",
 ]
 
 PARAPHRASES: list[tuple[str, tuple[str, ...]]] = [

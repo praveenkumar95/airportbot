@@ -11,3 +11,6 @@ venv/
 
 # Local Streamlit secrets (never commit)
 .streamlit/secrets.toml
+
+# Local secrets (never commit)
+.env
